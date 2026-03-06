@@ -1,144 +1,73 @@
-import Plan from "../models/Plan.js";
-// import User from "../models/User.js";
-import { User } from "../models/User.js";
-import  Subscription from "../models/Subscription.js";
+import { User, Plan, Subscription } from "../models/index.js";
 
 const createSubscriptionPlanController = async (req, res) => {
-    try {
-        const { userName, planType, planAmount, planId } = req.body;
-        if (!userName) {
-            return res.json({ message: "Username is required" });
-        }
-        if (!planType) {
-            return res.json({ message: "Plan type is required" });
-        }
-        
-        const userId = req.user._id;
+  try {
+    const { userName, planType, planAmount, planId } = req.body;
+    if (!userName || !planType) return res.json({ message: "Username and plan type are required" });
 
-        const user = await User.findById(userId);
-        const plan = await Plan.findById(planId);
+    const userId = req.user._id;
+    const user = await User.findByPk(userId);
+    const plan = await Plan.findByPk(planId);
+    if (!user) return res.status(400).json({ message: "User not found", success: false });
+    if (!plan) return res.status(400).json({ message: "Plan not found", success: false });
 
-        if (!user) {
-            return res.status(400).json({ message: "User not found", success: false });
-        }
+    const existingSubscription = await Subscription.findOne({ where: { userId } });
+    if (existingSubscription) return res.json({ message: "You already have an active subscription", success: false });
 
-        if (!plan) {
-            return res.status(400).json({ message: "Plan not found", success: false });
-        }
-
-        const existingSubscription = await Subscription.findOne({ user: userId });
-
-        console.log("Existing Subscription:", existingSubscription); 
-        if (existingSubscription) {
-         
-
-               console.log("You already have an active subscription");
-            return res.json({ message: "You already have an active subscription", success: false });
-
-        }
-
-        const newSubscription = await new Subscription({
-            userName,
-            planType,
-            planAmount,
-            plan: planId,
-            user: userId,
-        }).save();
-
-        return res.status(200).json({
-            message: "Subscription created successfully",
-            success: true,
-            newSubscription
-        });
-
-    } catch (error) {
-        console.error("Error in subscription:", error); 
-        res.status(500).json({
-            success: false,
-            message: "Error in subscription",
-            error
-        });
-    }
+    const newSubscription = await Subscription.create({ userName, planType, planAmount, planId, userId });
+    return res.status(200).json({ message: "Subscription created successfully", success: true, newSubscription });
+  } catch (error) {
+    res.status(500).json({ success: false, message: "Error in subscription", error });
+  }
 };
 
-
-// Get all subscriptions
 const getAllSubscriptionsController = async (req, res) => {
-    try {
-        const subscriptions = await Subscription.find().populate('user').populate('plan');
-        return res.status(200).json({ success: true, subscriptions });
-    } catch (error) {
-        console.error("Error getting subscriptions:", error);
-        return res.status(500).json({ success: false, message: "Internal server error || error in getting subscription" });
-    }
+  try {
+    const subscriptions = await Subscription.findAll({ include: [User, Plan] });
+    return res.status(200).json({ success: true, subscriptions });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: "Internal server error || error in getting subscription" });
+  }
 };
-
 
 const getSubscriptionController = async (req, res) => {
-    try {
-        const subscriptionId = req.params.id;
-        const subscription = await Subscription.findById(subscriptionId).populate('user').populate('plan');
-        if (!subscription) {
-            return res.status(404).json({ success: false, message: "Subscription not found" });
-        }
-        return res.status(200).json({ success: true, subscription });
-    } catch (error) {
-        console.error("Error getting subscription:", error);
-        return res.status(500).json({ success: false, message: "Internal server error || Error getting subscription:" });
-    }
+  try {
+    const subscription = await Subscription.findByPk(req.params.id, { include: [User, Plan] });
+    if (!subscription) return res.status(404).json({ success: false, message: "Subscription not found" });
+    return res.status(200).json({ success: true, subscription });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: "Internal server error || Error getting subscription:" });
+  }
 };
 
-
-// Update a subscription
 const updateSubscriptionController = async (req, res) => {
-    try {
-        const subscriptionId = req.params.id;
-        const update = req.body;
-        const updatedSubscription = await Subscription.findByIdAndUpdate(subscriptionId, update, { new: true });
-        if (!updatedSubscription) {
-            return res.status(404).json({ success: false, message: "Subscription not found" });
-        }
-        return res.status(200).json({ success: true, message: "Subscription updated successfully", subscription: updatedSubscription });
-    } catch (error) {
-        console.error("Error updating subscription:", error);
-        return res.status(500).json({ success: false, message: "Internal server error || erroe in updating subscription" });
-    }
+  try {
+    const subscription = await Subscription.findByPk(req.params.id);
+    if (!subscription) return res.status(404).json({ success: false, message: "Subscription not found" });
+    await subscription.update(req.body);
+    return res.status(200).json({ success: true, message: "Subscription updated successfully", subscription });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: "Internal server error || erroe in updating subscription" });
+  }
 };
 
-
-// Delete a subscription
 const deleteSubscriptionController = async (req, res) => {
-    try {
-        const subscriptionId = req.params.id;
-        const deletedSubscription = await Subscription.findByIdAndDelete(subscriptionId);
-        if (!deletedSubscription) {
-            return res.status(404).json({ success: false, message: "Subscription not found" });
-        }
-        return res.status(200).json({ success: true, message: "Subscription deleted successfully" });
-    } catch (error) {
-        console.error("Error deleting subscription:", error);
-        return res.status(500).json({ success: false, message: "Internal server error Error deleting subscription" });
-    }
+  try {
+    const deleted = await Subscription.destroy({ where: { id: req.params.id } });
+    if (!deleted) return res.status(404).json({ success: false, message: "Subscription not found" });
+    return res.status(200).json({ success: true, message: "Subscription deleted successfully" });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: "Internal server error Error deleting subscription" });
+  }
 };
 
 const subscriptionCountController = async (req, res) => {
-    try {
-        const total = await Subscription.find({}).estimatedDocumentCount();
-        res.status(200).json({
-            success: true,
-            total
-        })
-    } catch (error) {
-        console.log(error);
-        res.status(500).json({
-            success: false, error, message: "Error in total User Count",
-        })
-    }
-}
+  try {
+    const total = await Subscription.count();
+    res.status(200).json({ success: true, total });
+  } catch (error) {
+    res.status(500).json({ success: false, error, message: "Error in total User Count" });
+  }
+};
 
-
-
-export { createSubscriptionPlanController, updateSubscriptionController, getAllSubscriptionsController, getSubscriptionController, deleteSubscriptionController, subscriptionCountController};
-
-
-
+export { createSubscriptionPlanController, updateSubscriptionController, getAllSubscriptionsController, getSubscriptionController, deleteSubscriptionController, subscriptionCountController };

@@ -1,88 +1,32 @@
-import Contact from "../models/ContactUs.js";
-
-
+import { Contact } from "../models/index.js";
 
 const createContactController = async (req, res) => {
-    try {
-        const {name, email, city, phone, message } = req.body;
-    
-        if (!name) {
-            return res.json({ message: "name is Required" });
-        }
+  try {
+    const { name, email, city, phone, message } = req.body;
+    if (!name || !email || !city || !phone || !message) return res.json({ message: "All fields are Required" });
+    const newContact = await Contact.create({ name, email, city, phone, message });
+    return res.status(201).json({ message: "new Query Submitted Sucessfully", success: true, newContact });
+  } catch (error) {
+    res.status(500).json({ success: false, message: "error in submitting query", error });
+  }
+};
 
-        if (!email) {
-            return res.json({ message: "email is Required" });
-        }
-        if (!city) {
-            return res.json({ message: "city is Required" });
-        }
-
-        if (!phone) {
-            return res.json({ message: "phone is Required" });
-        }
-
-        if (!message) {
-            return res.json({ message: "message is Required" });
-        }
-
-    
-        const newContact = await new Contact({name, email, city, phone, message}).save();
-
-        
-        return res.status(201).json({
-            message: "new Query Submitted Sucessfully",
-            success: true,
-            newContact
-        });
-
-
-    } catch (error) {
-        console.log(error);
-        res.status(500).json({
-            success: false,
-            message: "error in submitting query",
-            error
-        });
-    }
-
-}
-
-
-const getAllContactController = async (req,res) =>{
-    try{
-        const contact = await Contact.find({});
-        return res.status(200).json({
-            success:true,
-            message:"All plans accessed successfully",
-            contact
-        });
-    }
-    
-    catch(err){
-         res.status(500).json({
-            success:false,
-            message:"error in accessing all contacts",
-        });
-    }
-    }
-
-
+const getAllContactController = async (req, res) => {
+  try {
+    const contact = await Contact.findAll();
+    return res.status(200).json({ success: true, message: "All plans accessed successfully", contact });
+  } catch (err) {
+    res.status(500).json({ success: false, message: "error in accessing all contacts" });
+  }
+};
 
 const contactCountController = async (req, res) => {
-    try {
-        const total = await Contact.find({}).estimatedDocumentCount();
-        res.status(200).json({
-            success: true,
-            total
-        })
-    } catch (error) {
-        console.log(error);
-        res.status(500).json({
-            success: false, error, message: "Error in total Contact Count",
-        })
-    }
-}
+  try {
+    const total = await Contact.count();
+    res.status(200).json({ success: true, total });
+  } catch (error) {
+    res.status(500).json({ success: false, error, message: "Error in total Contact Count" });
+  }
+};
 
-
-
-export {createContactController, contactCountController, getAllContactController};
+export { createContactController, contactCountController, getAllContactController };
